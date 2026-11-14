@@ -60,9 +60,14 @@ Final validation metrics from `runs/ev_charging_v4/results.csv`:
 | --- | --- |
 | `scripts/isaac_sim_auto_capture.py` | Synthetic data generation in NVIDIA Isaac Sim |
 | `scripts/augment_weather.py` | Night, fog, and rain augmentation utilities |
-| `scripts/train_v4.py` | Final YOLOv8m training script |
-| `scripts/pipeline_v4.py` | Smart analysis pipeline with alerts, dashboard, FPS, and inference timing |
-| `runs/ev_charging_v4/` | Final training outputs and evaluation plots |
+| `scripts/create_augmented_dataset.py` | Builds 4x weather-augmented training split (`dataset_v4_augmented`: clean, rain, fog, dusk; 780 train / 48 clean val) |
+| `scripts/train_v4.py` | Baseline YOLOv8m training script (`dataset v3`) |
+| `scripts/train_v8m_robust.py` | Weather-robust YOLOv8m training script (`dataset_v4_augmented`) |
+| `scripts/train_v8n_robust.py` | Weather-robust YOLOv8n training script (`dataset_v4_augmented`) |
+| `scripts/evaluate_rain.py` | Multi-model evaluation comparing baseline and robust YOLOv8m/YOLOv8n under `--protocol benchmark` or `operational` |
+| `scripts/create_comparison_figure.py` | Side-by-side rain qualitative comparison generator (baseline vs. robust YOLOv8m) |
+| `scripts/pipeline_v4.py` | Smart analysis pipeline with category-overlap suppression, alerts, dashboard, FPS, and inference timing |
+| `runs/ev_charging_v4/` | Baseline training outputs and evaluation plots |
 
 ## Usage
 

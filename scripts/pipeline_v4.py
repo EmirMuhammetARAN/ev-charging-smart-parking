@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import time
 import sys
 from pathlib import Path
@@ -66,6 +66,46 @@ class EVChargingPipelineV4:
 
         print("[+] V4 Minimalist Pipeline hazir!")
 
+    @staticmethod
+    def _calculate_iou(box1: list, box2: list) -> float:
+        """Iki kutu arasindaki IoU (Intersection over Union) oranini hesapla."""
+        x1, y1 = max(box1[0], box2[0]), max(box1[1], box2[1])
+        x2, y2 = min(box1[2], box2[2]), min(box1[3], box2[3])
+        inter = max(0, x2 - x1) * max(0, y2 - y1)
+        if inter <= 0:
+            return 0.0
+        a1 = (box1[2] - box1[0]) * (box1[3] - box1[1])
+        a2 = (box2[2] - box2[0]) * (box2[3] - box2[1])
+        union = a1 + a2 - inter
+        return inter / union if union > 0 else 0.0
+
+    def _suppress_category_overlaps(self, detections: list, iou_thresh: float = 0.35) -> list:
+        """
+        Ayni fiziksel nesne uzerinde cakisan rakip kutulari engelle:
+        - Ayni araca hem 'car_parked' hem 'car_charging' kutusu basilamaz.
+        - Ayni slota hem 'station_park' hem 'station_sarj' basilamaz.
+        - Guven skoru daha yuksek olan kutu tutulur, cakisan dusuk guvenli kutu elenir.
+        """
+        category_groups = {
+            "car_charging": "car", "car_parked": "car",
+            "station_bosta": "station", "station_park": "station", "station_sarj": "station",
+            "Fis_Bosta": "plug", "Fis_Takili": "plug", "Fis_yerde": "plug"
+        }
+
+        sorted_dets = sorted(detections, key=lambda d: d["confidence"], reverse=True)
+        kept = []
+        for d in sorted_dets:
+            group = category_groups.get(d["class_name"])
+            overlap = False
+            for k in kept:
+                if category_groups.get(k["class_name"]) == group:
+                    if self._calculate_iou(d["bbox"], k["bbox"]) > iou_thresh:
+                        overlap = True
+                        break
+            if not overlap:
+                kept.append(d)
+        return kept
+
     def process_frame(self, frame: np.ndarray) -> dict:
         """Tek bir frame'i YOLOv8 modelimiz ile analiz et."""
         frame_start = time.perf_counter()
@@ -74,7 +114,7 @@ class EVChargingPipelineV4:
         results = self.model(frame, conf=self.confidence, verbose=False)
         inference_ms = (time.perf_counter() - inference_start) * 1000
         
-        detections = []
+        raw_detections = []
         counts = {name: 0 for name in self.class_names.values()}
         alerts = []
 
@@ -89,14 +129,19 @@ class EVChargingPipelineV4:
                 xyxy = box.xyxy[0].cpu().numpy()
                 cls_name = self.class_names.get(cls_id, f"class_{cls_id}")
 
-                detections.append({
+                raw_detections.append({
                     "class_name": cls_name,
                     "confidence": conf,
                     "bbox": [int(v) for v in xyxy]
                 })
-                
-                if cls_name in counts:
-                    counts[cls_name] += 1
+
+        # Cakisan ayni fiziksel nesne kutularini bastir (NMS / Overlap Suppression)
+        detections = self._suppress_category_overlaps(raw_detections, iou_thresh=0.35)
+
+        for d in detections:
+            cls_name = d["class_name"]
+            if cls_name in counts:
+                counts[cls_name] += 1
 
         # --- ALARM MANTIGI ---
         if counts["Fis_yerde"] > 0:
