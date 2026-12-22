@@ -1,56 +1,28 @@
-# ============================================
-# EV Şarj İstasyonu Akıllı Park Yönetimi
-# .gitignore
-# ============================================
+# Secrets
+.env
 
 # Python
 __pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-dist/
-build/
-*.egg
-
-# Virtual Environment
-venv/
+*.pyc
 .venv/
-env/
+venv/
 
-# Environment Variables (API KEYS!)
-.env
-
-# Datasets ve Test Çıktıları (büyük, git'e eklenmemeli)
+# Data, weights and generated output
 datasets/
-rain_test/
-video_test/
-
-# Model Ağırlıkları (büyük dosyalar)
+runs/
+results/
 *.pt
 *.onnx
-runs/
+*.mp4
+*.log
 
-# Eğitim Sonuçları (büyük)
-results/
+# Old experiments and the project report
+archive/
+2209-b_sonuc_raporu.md*
 
-# IDE
+# Editor and OS files
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Jupyter
-.ipynb_checkpoints/
-*.ipynb
-
-# Logs & Temp Files
-*.log
-test_sonuc.jpg
-*.mp4
-2209-b_sonuc_raporu.md
-2209-b_sonuc_raporu.md.pdf

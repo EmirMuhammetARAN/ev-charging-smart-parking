@@ -1,115 +1,95 @@
-# EV Charging Station Smart Parking Management
+# EV Charging Station Smart Parking
 
-TUBITAK 2209-B project: AI-based smart parking management and monitoring for electric vehicle charging stations.
+A computer vision prototype that monitors an electric vehicle charging station. It detects cars, plugs and charging stations, shows which stations are free, charging or blocked, and raises an alert when a car blocks a station without charging or a plug is left on the ground.
 
-## Project Summary
+Built as a TÜBİTAK 2209-B undergraduate research project. The detector is a COCO-pretrained YOLOv8 model, fine-tuned only on synthetic images rendered in NVIDIA Isaac Sim.
 
-This repository contains a computer vision prototype for detecting the status of EV charging station parking areas. The final system uses a YOLOv8m object detection model trained on a synthetic, simulation-based dataset prepared for EV charging station scenarios.
+## Classes
 
-The final model detects 8 classes:
-
-| ID | Class |
+| Class | Meaning |
 | --- | --- |
-| 0 | Fis_Bosta |
-| 1 | Fis_Takili |
-| 2 | Fis_yerde |
-| 3 | car_charging |
-| 4 | car_parked |
-| 5 | station_bosta |
-| 6 | station_park |
-| 7 | station_sarj |
+| `Fis_Bosta` | Plug on its holder |
+| `Fis_Takili` | Plug connected to a car |
+| `Fis_yerde` | Plug on the ground (alert) |
+| `car_charging` | Car that is charging |
+| `car_parked` | Car that is parked without charging |
+| `station_bosta` | Free station |
+| `station_park` | Station blocked by a car that is not charging (alert) |
+| `station_sarj` | Station that is charging a car |
 
-## Final Dataset
+## Results
 
-The final dataset is `datasets/dataset v3`.
+Best checkpoint of each model on the 48 validation images at 1024x1024. The last column uses the same images with synthetic heavy rain.
 
-| Split | Image count |
-| --- | ---: |
-| Train | 195 |
-| Validation | 48 |
-| Total | 243 |
+| Model | Training images | mAP50 | mAP50-95 | mAP50 in rain |
+| --- | --- | ---: | ---: | ---: |
+| YOLOv8m (default) | 195 clean | 96.9% | 83.1% | 81.1% |
+| YOLOv8m Robust | 780 clean, rain, fog, dusk | 94.3% | 81.1% | 92.9% |
+| YOLOv8n | 195 clean | 94.7% | 79.5% | 69.9% |
+| YOLOv8n Robust | 780 clean, rain, fog, dusk | 94.4% | 79.5% | 92.3% |
 
-The dataset includes synthetic EV charging station scenes generated with NVIDIA Isaac Sim and labeled in YOLO format through Roboflow. Night and fog scenarios are included in the dataset, while rain robustness is evaluated with image augmentation.
+### Limitations
 
-## Final Training Run
+- All images, including the validation set, show one simulated station with one charger model from three nearly identical camera views. The scores tell how well the models know this scene, not how they would perform at a real station.
+- The models have not been evaluated on real photos.
+- Two of the 48 validation images are almost identical to training images.
+- Training and evaluation rain come from the same image filter with different settings, so results in real rain may differ.
 
-The final model is trained with:
+## Repository layout
 
-| Item | Value |
-| --- | --- |
-| Model | YOLOv8m |
-| Run directory | `runs/ev_charging_v4` |
-| Weights | `runs/ev_charging_v4/weights/best.pt` |
-| Epochs | 100 |
-| Image size | 1024 |
-| Batch size | 8 |
-| Dataset | `datasets/dataset v3/data.yaml` |
+```
+simulation/
+  isaac_sim_auto_capture.py     Renders random parking scenes in Isaac Sim
+training/
+  create_augmented_dataset.py   Adds a rain, a fog and a dusk copy of every training image
+  create_rain_dataset.py        Builds the rainy validation set
+  train.py                      Trains one of the four models
+  evaluate_rain.py              Compares the models on clean and rainy images
+  create_comparison_figure.py   Draws the default and the robust model side by side
+app/
+  pipeline_v4.py                Detection, alerts and status bar for images, videos and webcams
+  demo.py                       Web interface
+```
 
-Final validation metrics from `runs/ev_charging_v4/results.csv`:
+`datasets/`, `runs/` (trained weights), `results/` and the Isaac Sim scene file are not part of the repository.
 
-| Metric | Result |
-| --- | ---: |
-| Precision | 95.7% |
-| Recall | 96.3% |
-| mAP50 | 96.7% |
-| mAP50-95 | 82.7% |
-
-## Main Files
-
-| Path | Purpose |
-| --- | --- |
-| `scripts/isaac_sim_auto_capture.py` | Synthetic data generation in NVIDIA Isaac Sim |
-| `scripts/augment_weather.py` | Night, fog, and rain augmentation utilities |
-| `scripts/create_augmented_dataset.py` | Builds 4x weather-augmented training split (`dataset_v4_augmented`: clean, rain, fog, dusk; 780 train / 48 clean val) |
-| `scripts/train_v4.py` | Baseline YOLOv8m training script (`dataset v3`) |
-| `scripts/train_v8m_robust.py` | Weather-robust YOLOv8m training script (`dataset_v4_augmented`) |
-| `scripts/train_v8n_robust.py` | Weather-robust YOLOv8n training script (`dataset_v4_augmented`) |
-| `scripts/evaluate_rain.py` | Multi-model evaluation comparing baseline and robust YOLOv8m/YOLOv8n under `--protocol benchmark` or `operational` |
-| `scripts/create_comparison_figure.py` | Side-by-side rain qualitative comparison generator (baseline vs. robust YOLOv8m) |
-| `scripts/pipeline_v4.py` | Smart analysis pipeline with category-overlap suppression, alerts, dashboard, FPS, and inference timing |
-| `runs/ev_charging_v4/` | Baseline training outputs and evaluation plots |
-
-## Usage
-
-Install dependencies:
+## Setup
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Train the final model:
+The video tab of the web demo also needs `ffmpeg` on the PATH, otherwise the browser cannot play the result.
+
+Download the [dataset](https://universe.roboflow.com/emirs-workspace-nkuro/tubitak_ev_charging) in YOLOv8 format and extract it to `datasets/dataset v3/`. It has 243 labeled images (195 train, 48 validation), mostly in daylight with some night and fog scenes, and is licensed under CC BY 4.0.
+
+## Usage
+
+Train the default model and run it. The pipeline and the demo use its weights unless you pass `--model`.
 
 ```bash
-python scripts/train_v4.py
+python training/train.py v8m
+
+python app/pipeline_v4.py --source image.jpg --save output.jpg --no-show
+python app/pipeline_v4.py --source video.mp4
+python app/pipeline_v4.py --source 0    # webcam
+
+python app/demo.py                      # http://127.0.0.1:7860
 ```
 
-Run the smart pipeline on an image:
+Train and compare all four models:
 
 ```bash
-python scripts/pipeline_v4.py --source path/to/image.jpg --save output.jpg --no-show
+python training/create_augmented_dataset.py
+python training/create_rain_dataset.py
+
+python training/train.py v8n
+python training/train.py v8m_robust
+python training/train.py v8n_robust
+
+python training/evaluate_rain.py
 ```
 
-Run the smart pipeline on a video or webcam:
+Training needs an NVIDIA GPU. On an RTX 4080 Laptop GPU the runs took 17 (`v8m`), 14 (`v8n`), 104 (`v8m_robust`) and 44 minutes (`v8n_robust`). Continue an interrupted run with `--resume`.
 
-```bash
-python scripts/pipeline_v4.py --source path/to/video.mp4
-python scripts/pipeline_v4.py --source 0
-```
-
-The V4 pipeline reports per-frame inference time and FPS on the dashboard and prints average inference/FPS values after video processing.
-
-## Evaluation Artifacts
-
-Important output files are available under `runs/ev_charging_v4`:
-
-- `results.csv`
-- `results.png`
-- `confusion_matrix.png`
-- `confusion_matrix_normalized.png`
-- `BoxPR_curve.png`
-- `BoxF1_curve.png`
-- `val_batch*_pred.jpg`
-
-## Notes
-
-The current model is trained and validated on synthetic data. Real charging station camera footage should be used in future work for domain adaptation and field validation.
+To render new images, open your own station scene in Isaac Sim 5.1 and follow the instructions at the top of `simulation/isaac_sim_auto_capture.py`. The object paths and positions in the script belong to the original scene.
