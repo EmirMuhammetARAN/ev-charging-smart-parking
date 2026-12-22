@@ -61,7 +61,7 @@ pip install -r requirements.txt
 
 The video tab of the web demo also needs `ffmpeg` on the PATH, otherwise the browser cannot play the result.
 
-Download the [dataset](https://universe.roboflow.com/emirs-workspace-nkuro/tubitak_ev_charging) in YOLOv8 format and extract it to `datasets/dataset v3/`. It has 243 labeled images (195 train, 48 validation), mostly in daylight with some night and fog scenes, and is licensed under CC BY 4.0.
+The dataset has 243 labeled images (195 train, 48 validation), mostly in daylight with some night and fog scenes. You can browse it on [Roboflow Universe](https://universe.roboflow.com/emirs-workspace-nkuro/tubitak_ev_charging) (CC BY 4.0), but there is no ready-made download of the dataset or the trained weights yet. The commands below expect the dataset in YOLOv8 format in `datasets/dataset v3/`.
 
 ## Usage
 
@@ -93,3 +93,7 @@ python training/evaluate_rain.py
 Training needs an NVIDIA GPU. On an RTX 4080 Laptop GPU the runs took 17 (`v8m`), 14 (`v8n`), 104 (`v8m_robust`) and 44 minutes (`v8n_robust`). Continue an interrupted run with `--resume`.
 
 To render new images, open your own station scene in Isaac Sim 5.1 and follow the instructions at the top of `simulation/isaac_sim_auto_capture.py`. The object paths and positions in the script belong to the original scene.
+
+## LLM use
+
+An LLM helped refactor the code and write this README.
