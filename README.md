@@ -19,21 +19,21 @@ Built as a TÜBİTAK 2209-B undergraduate research project. The detector is a CO
 
 ## Results
 
-Best checkpoint of each model on the 48 validation images at 1024x1024. The last column uses the same images with synthetic heavy rain.
+Best checkpoint of each model on the 48 validation images at 1024x1024. The last three columns use the same images with synthetic heavy rain, fog and dusk.
 
-| Model | Training images | mAP50 | mAP50-95 | mAP50 in rain |
-| --- | --- | ---: | ---: | ---: |
-| YOLOv8m (default) | 195 clean | 96.9% | 83.1% | 81.1% |
-| YOLOv8m Robust | 780 clean, rain, fog, dusk | 94.3% | 81.1% | 92.9% |
-| YOLOv8n | 195 clean | 94.7% | 79.5% | 69.9% |
-| YOLOv8n Robust | 780 clean, rain, fog, dusk | 94.4% | 79.5% | 92.3% |
+| Model | Training images | mAP50 | mAP50-95 | Rain mAP50 | Fog mAP50 | Dusk mAP50 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| YOLOv8m (default) | 195 clean | 96.9% | 83.1% | 81.1% | 7.2% | 72.6% |
+| YOLOv8m Robust | 780 clean, rain, fog, dusk | 94.3% | 81.1% | 92.9% | 84.5% | 85.8% |
+| YOLOv8n | 195 clean | 94.7% | 79.5% | 69.9% | 44.0% | 65.7% |
+| YOLOv8n Robust | 780 clean, rain, fog, dusk | 94.4% | 79.5% | 92.3% | 83.0% | 84.6% |
 
 ### Limitations
 
 - All images, including the validation set, show one simulated station with one charger model from three nearly identical camera views. The scores tell how well the models know this scene, not how they would perform at a real station.
-- The models have not been evaluated on real photos.
+- The models are not ready for real stations. In a first check on real photos the default model missed almost all cars. The labels of these photos have not been reviewed yet, so there are no scores to report.
 - Two of the 48 validation images are almost identical to training images.
-- Training and evaluation rain come from the same image filter with different settings, so results in real rain may differ.
+- Training and evaluation rain come from the same image filter with different settings, so results in real rain may differ. The fog and dusk tests use the same settings as the training images of the Robust models, which favors those models.
 
 ## Repository layout
 
@@ -43,14 +43,17 @@ simulation/
   station_efficiency.py         Estimates how much wait alerts could improve station use
 training/
   create_augmented_dataset.py   Adds a rain, a fog and a dusk copy of every training image
-  create_rain_dataset.py        Builds the rainy validation set
+  create_weather_tests.py       Builds the rainy, foggy and dusky validation sets
   train.py                      Trains one of the four models
-  evaluate_rain.py              Compares the models on clean and rainy images
+  evaluate_weather.py           Compares the models on clean and weather images
   create_comparison_figure.py   Draws the default and the robust model side by side
+  finetune_real.py              Trains YOLOv8n on simulation images and real photos (experiment)
 app/
   pipeline_v4.py                Detection, alerts and status bar for images, videos and webcams
   monitor.py                    Station timers and car movement for videos and webcams
   demo.py                       Web interface
+docs/
+  user_guide.md                 How to run the prototype and read its output
 ```
 
 `datasets/`, `runs/` (trained weights), `results/` and the Isaac Sim scene file are not part of the repository.
@@ -79,19 +82,21 @@ python app/pipeline_v4.py --source 0    # webcam
 python app/demo.py                      # http://127.0.0.1:7860
 ```
 
+The [user guide](docs/user_guide.md) explains the options, labels and alerts.
+
 The station timers need a fixed camera. The wait is counted from the moment the plug leaves the car: a plug that stays in after a full charge still looks like charging, and only data from the charger could tell the difference.
 
 Train and compare all four models:
 
 ```bash
 python training/create_augmented_dataset.py
-python training/create_rain_dataset.py
+python training/create_weather_tests.py
 
 python training/train.py v8n
 python training/train.py v8m_robust
 python training/train.py v8n_robust
 
-python training/evaluate_rain.py
+python training/evaluate_weather.py
 ```
 
 Training needs an NVIDIA GPU. On an RTX 4080 Laptop GPU the runs took 17 (`v8m`), 14 (`v8n`), 104 (`v8m_robust`) and 44 minutes (`v8n_robust`). Continue an interrupted run with `--resume`.
@@ -113,4 +118,4 @@ How drivers react to alerts was not measured, so these are what-if numbers, not 
 
 ## LLM use
 
-An LLM helped refactor the code, wrote the station timers and the efficiency simulation, and helped write this README.
+An LLM helped refactor the code, wrote the station timers, the efficiency simulation and the real-photo training script, and helped write this README and the user guide.

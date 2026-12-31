@@ -1,7 +1,7 @@
-"""Compare the baseline and weather-robust models on clean and synthetic-rain validation images.
+"""Compare the baseline and weather-robust models on clean, rainy, foggy and dusky validation images.
 
-    python training/evaluate_rain.py                           # conf=0.001, NMS IoU=0.70 (Ultralytics default)
-    python training/evaluate_rain.py --protocol operational    # conf=0.25, NMS IoU=0.60
+    python training/evaluate_weather.py                           # conf=0.001, NMS IoU=0.70 (Ultralytics default)
+    python training/evaluate_weather.py --protocol operational    # conf=0.25, NMS IoU=0.60
 """
 
 import argparse
@@ -17,6 +17,7 @@ MODELS = {
     "YOLOv8n": "ev_charging_v8n",
     "YOLOv8n Robust": "ev_charging_v8n_robust",
 }
+DATASETS = {"Clean": "dataset v3", "Rain": "rain_test", "Fog": "fog_test", "Dusk": "dusk_test"}
 PROTOCOLS = {
     "benchmark": {"conf": 0.001, "iou": 0.70},
     "operational": {"conf": 0.25, "iou": 0.60},
@@ -38,25 +39,25 @@ def map50(model, dataset, device, thresholds):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate rain robustness")
+    parser = argparse.ArgumentParser(description="Evaluate weather robustness")
     parser.add_argument("--protocol", choices=PROTOCOLS, default="benchmark")
     parser.add_argument("--device", default="0", help="CUDA device index or cpu")
+    parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
     args = parser.parse_args()
 
     rows = []
-    for name, run in MODELS.items():
-        weights = ROOT / "runs" / run / "weights" / "best.pt"
+    for name in args.models:
+        weights = ROOT / "runs" / MODELS[name] / "weights" / "best.pt"
         if not weights.exists():
             print(f"Skipping {name}: {weights} not found")
             continue
         model = YOLO(str(weights))
-        clean, rain = (map50(model, d, args.device, PROTOCOLS[args.protocol]) for d in ("dataset v3", "rain_test"))
-        rows.append((name, clean, rain))
+        rows.append((name, [map50(model, d, args.device, PROTOCOLS[args.protocol]) for d in DATASETS.values()]))
 
-    print(f"\n{args.protocol} {PROTOCOLS[args.protocol]}")
-    print(f"{'Model':<16}{'Clean mAP50':>12}{'Rain mAP50':>12}{'Drop':>8}")
-    for name, clean, rain in rows:
-        print(f"{name:<16}{clean:>12.2f}{rain:>12.2f}{clean - rain:>8.2f}")
+    print(f"\nmAP50, {args.protocol} {PROTOCOLS[args.protocol]}")
+    print(f"{'Model':<16}" + "".join(f"{name:>8}" for name in DATASETS))
+    for name, scores in rows:
+        print(f"{name:<16}" + "".join(f"{score:>8.2f}" for score in scores))
 
 
 if __name__ == "__main__":
