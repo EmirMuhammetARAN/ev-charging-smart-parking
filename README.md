@@ -1,6 +1,6 @@
 # EV Charging Station Smart Parking
 
-A computer vision prototype that monitors an electric vehicle charging station. It detects cars, plugs and charging stations, shows which stations are free, charging or blocked, and raises an alert when a car blocks a station without charging or a plug is left on the ground.
+A computer vision prototype that monitors an electric vehicle charging station. It detects cars, plugs and charging stations, shows which stations are free, charging or blocked, and raises an alert when a car blocks a station without charging or a plug is left on the ground. On video it also measures how long each station charges and how long a car stays there after charging.
 
 Built as a TÜBİTAK 2209-B undergraduate research project. The detector is a COCO-pretrained YOLOv8 model, fine-tuned only on synthetic images rendered in NVIDIA Isaac Sim.
 
@@ -40,6 +40,7 @@ Best checkpoint of each model on the 48 validation images at 1024x1024. The last
 ```
 simulation/
   isaac_sim_auto_capture.py     Renders random parking scenes in Isaac Sim
+  station_efficiency.py         Estimates how much wait alerts could improve station use
 training/
   create_augmented_dataset.py   Adds a rain, a fog and a dusk copy of every training image
   create_rain_dataset.py        Builds the rainy validation set
@@ -48,6 +49,7 @@ training/
   create_comparison_figure.py   Draws the default and the robust model side by side
 app/
   pipeline_v4.py                Detection, alerts and status bar for images, videos and webcams
+  monitor.py                    Station timers and car movement for videos and webcams
   demo.py                       Web interface
 ```
 
@@ -71,11 +73,13 @@ Train the default model and run it. The pipeline and the demo use its weights un
 python training/train.py v8m
 
 python app/pipeline_v4.py --source image.jpg --save output.jpg --no-show
-python app/pipeline_v4.py --source video.mp4
+python app/pipeline_v4.py --source video.mp4 --wait-limit 5 --log events.csv
 python app/pipeline_v4.py --source 0    # webcam
 
 python app/demo.py                      # http://127.0.0.1:7860
 ```
+
+The station timers need a fixed camera. The wait is counted from the moment the plug leaves the car: a plug that stays in after a full charge still looks like charging, and only data from the charger could tell the difference.
 
 Train and compare all four models:
 
@@ -94,6 +98,19 @@ Training needs an NVIDIA GPU. On an RTX 4080 Laptop GPU the runs took 17 (`v8m`)
 
 To render new images, open your own station scene in Isaac Sim 5.1 and follow the instructions at the top of `simulation/isaac_sim_auto_capture.py`. The object paths and positions in the script belong to the original scene.
 
+## Station efficiency estimate
+
+`python simulation/station_efficiency.py` simulates random arrivals at stations with 2, 4 and 8 chargers. It assumes that cars block a charger for 20 to 35 minutes after charging, and that drivers leave when they would queue for more than 30 minutes. The table shows how many more cars a station serves when alerts remove part of the blocking time, as the mean and range over 9 station setups. Demand is relative to what the station can serve without alerts.
+
+| Blocking time removed | Demand 70% | Demand 100% | Demand 130% |
+| --- | ---: | ---: | ---: |
+| 25% | 3% (1 to 6) | 6% (4 to 8) | 8% (5 to 12) |
+| 50% | 5% (1 to 11) | 11% (8 to 16) | 17% (12 to 23) |
+| 75% | 7% (1 to 15) | 16% (10 to 24) | 26% (20 to 33) |
+| 100% | 8% (1 to 17) | 19% (10 to 30) | 33% (27 to 44) |
+
+How drivers react to alerts was not measured, so these are what-if numbers, not results of the prototype.
+
 ## LLM use
 
-An LLM helped refactor the code and write this README.
+An LLM helped refactor the code, wrote the station timers and the efficiency simulation, and helped write this README.
