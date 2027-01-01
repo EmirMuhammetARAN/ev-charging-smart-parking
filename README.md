@@ -28,12 +28,27 @@ Best checkpoint of each model on the 48 validation images at 1024x1024. The last
 | YOLOv8n | 195 clean | 94.7% | 79.5% | 69.9% | 44.0% | 65.7% |
 | YOLOv8n Robust | 780 clean, rain, fog, dusk | 94.4% | 79.5% | 92.3% | 83.0% | 84.6% |
 
+On an RTX 4080 Laptop GPU, detection takes about 20 ms per 1024x1024 frame with YOLOv8m (51 FPS) and 11 ms with YOLOv8n (about 90 FPS), including pre- and post-processing. On the laptop's CPU it takes 668 ms and 121 ms. Edge devices such as a Jetson or a Raspberry Pi were not tested.
+
 ### Limitations
 
 - All images, including the validation set, show one simulated station with one charger model from three nearly identical camera views. The scores tell how well the models know this scene, not how they would perform at a real station.
-- The models are not ready for real stations. In a first check on real photos the default model missed almost all cars. The labels of these photos have not been reviewed yet, so there are no scores to report.
+- The models are not ready for real stations. The default model reaches only 1.4% mAP50 on real photos (see below).
 - Two of the 48 validation images are almost identical to training images.
 - Training and evaluation rain come from the same image filter with different settings, so results in real rain may differ. The fog and dusk tests use the same settings as the training images of the Robust models, which favors those models.
+
+## First test on real photos
+
+We collected 150 openly licensed photos of real charging stations and split them by photographer: 104 for training and 46 for testing. YOLOv8n was trained from COCO weights with and without the real photos, using the same settings and number of steps. The table shows the mean of three seeds, measured on the 46 test photos at 640x640 with the last checkpoint. The models trained with real photos reach 39.8% at 384x384 and 42.8% at 1024x1024.
+
+| Training images | mAP50 (range) | mAP50-95 |
+| --- | ---: | ---: |
+| Simulation only | 2.9% (2.5 to 3.3) | 1.2% |
+| Simulation and 104 real photos | 45.4% (44.6 to 46.5) | 30.0% |
+
+A few real photos help a lot, but the result is still too weak for real use: connected plugs reach only 8% and blocked stations 13%. On the simulated validation images, mAP50 drops from 94.2% to 92.2%.
+
+These numbers are preliminary. An LLM made and reviewed the labels, and no person has checked them yet. The test set is small, with 13 connected plugs and 11 blocked stations, and it has no plug on the ground. The photos and these weights are not published.
 
 ## Repository layout
 
@@ -118,4 +133,4 @@ How drivers react to alerts was not measured, so these are what-if numbers, not 
 
 ## LLM use
 
-An LLM helped refactor the code, wrote the station timers, the efficiency simulation and the real-photo training script, and helped write this README and the user guide.
+An LLM helped refactor the code, wrote the station timers, the efficiency simulation and the real-photo training script, labeled the real photos, and helped write this README and the user guide.

@@ -13,6 +13,7 @@ import argparse
 import csv
 import os
 import random
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
@@ -69,8 +70,14 @@ def write_split():
     return len(lists["train.txt"]) / len(sim)
 
 
+def free_gpu_memory():
+    # On Windows torch.cuda.mem_get_info() ignores the memory of other programs
+    command = ["nvidia-smi", "--id=0", "--query-gpu=memory.free", "--format=csv,noheader,nounits"]
+    return int(subprocess.check_output(command, text=True)) / 1024
+
+
 def stop_if_memory_is_low(trainer):
-    free = torch.cuda.mem_get_info()[0] / 2**30
+    free = free_gpu_memory()
     if free < MIN_FREE_GB:
         print(f"Only {free:.1f} GB of GPU memory is free, stopping. Continue later with --resume", flush=True)
         os._exit(EXIT_LOW_MEMORY)
